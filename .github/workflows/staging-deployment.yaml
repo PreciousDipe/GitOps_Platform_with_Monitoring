@@ -1,0 +1,76 @@
+name: Deploy to staging
+
+on:
+  push:
+    branches: [staging]
+    paths-ignore:
+      - "README.md"
+      - "images/**"
+      - "infrastructure/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: config-update-staging
+
+jobs:
+  deploy:
+    name: Deploy dev's images to staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: staging
+
+      - name: Copy the image tags from dev
+        id: copy
+        run: |
+          src=k8s/overlays/dev/kustomization.yaml
+          dst=k8s/overlays/staging/kustomization.yaml
+
+          if yq -e '.images[] | select(.newTag == "replace-me")' "$src" >/dev/null 2>&1; then
+            echo "::error::dev has not been deployed yet, nothing to deploy to staging"
+            exit 1
+          fi
+
+          yq -i ".images = load(\"$src\").images" "$dst"
+
+          {
+            echo "images<<EOF"
+            yq '.images[] | .name + ":" + .newTag' "$dst"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Commit and push
+        env:
+          IMAGES: ${{ steps.copy.outputs.images }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add k8s/overlays/staging/kustomization.yaml
+          if git diff --cached --quiet; then
+            echo "staging already runs dev's images"
+            exit 0
+          fi
+          git commit -m "staging: deploy from dev" -m "$IMAGES" -m "Merged by $GITHUB_ACTOR"
+          for attempt in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          exit 1
+
+      - name: Summary
+        env:
+          IMAGES: ${{ steps.copy.outputs.images }}
+        run: |
+          {
+            echo "### Deployed to \`staging\`"
+            echo '```'
+            echo "$IMAGES"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

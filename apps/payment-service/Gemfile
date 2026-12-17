@@ -1,0 +1,8 @@
+source 'https://rubygems.org'
+gem 'sinatra', '~> 4.0'
+gem 'puma', '~> 6.4'
+gem 'rackup', '~> 2.1'
+gem 'opentelemetry-sdk', '~> 1.14'
+gem 'opentelemetry-exporter-otlp', '~> 0.37'
+gem 'opentelemetry-instrumentation-sinatra', '~> 0.31'
+gem 'prometheus-client', '~> 4.2'

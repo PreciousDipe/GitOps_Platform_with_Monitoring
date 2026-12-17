@@ -1,0 +1,122 @@
+x-otel: &otel
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_METRICS_EXPORTER: none
+  OTEL_LOGS_EXPORTER: none
+
+services:
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports: ["16686:16686"]
+
+  postgres:
+    image: postgres:16.16-alpine3.24
+    environment:
+      POSTGRES_DB: musicshop
+      POSTGRES_USER: musicshop
+      POSTGRES_PASSWORD: musicshop
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U musicshop"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7.4.12-alpine
+
+  catalog-service:
+    build: ./apps/catalog-service
+    image: music-store/catalog-service:local
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: catalog-service
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/musicshop
+      SPRING_DATASOURCE_USERNAME: musicshop
+      SPRING_DATASOURCE_PASSWORD: musicshop
+    ports: ["8081:8081"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  inventory-service:
+    build: ./apps/inventory-service
+    image: music-store/inventory-service:local
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: inventory-service
+    ports: ["8082:8082"]
+
+  cart-service:
+    build: ./apps/cart-service
+    image: music-store/cart-service:local
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: cart-service
+      REDIS_URL: redis://redis:6379
+    ports: ["8083:8083"]
+    depends_on: [redis]
+
+  order-service:
+    build: ./apps/order-service
+    image: music-store/order-service:local
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: order-service
+      DATABASE_URL: postgresql://postgres:5432/musicshop
+      PGUSER: musicshop
+      PGPASSWORD: musicshop
+      PAYMENT_SERVICE_URL: http://payment-service:8085
+      INVENTORY_SERVICE_URL: http://inventory-service:8082
+      SHIPPING_SERVICE_URL: http://shipping-service:8086
+    ports: ["8084:8084"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  payment-service:
+    build: ./apps/payment-service
+    image: music-store/payment-service:local
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: payment-service
+    ports: ["8085:8085"]
+
+  shipping-service:
+    build: ./apps/shipping-service
+    image: music-store/shipping-service:local
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: shipping-service
+    ports: ["8086:8086"]
+
+  api-gateway:
+    build: ./apps/api-gateway
+    image: music-store/api-gateway:local
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: api-gateway
+      CATALOG_SERVICE_URL: http://catalog-service:8081
+      INVENTORY_SERVICE_URL: http://inventory-service:8082
+      CART_SERVICE_URL: http://cart-service:8083
+      ORDER_SERVICE_URL: http://order-service:8084
+      SHIPPING_SERVICE_URL: http://shipping-service:8086
+    ports: ["3000:3000"]
+    depends_on: [catalog-service, inventory-service, cart-service, order-service, payment-service, shipping-service]
+
+  frontend:
+    build: ./apps/frontend
+    image: music-store/frontend:local
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: frontend
+      API_GATEWAY_URL: http://api-gateway:3000
+    ports: ["8080:8080"]
+    depends_on: [api-gateway]
+
+  load-generator:
+    build: ./apps/load-generator
+    image: music-store/load-generator:local
+    profiles: [load]
+    environment:
+      API_GATEWAY_URL: http://api-gateway:3000
+      INTERVAL_MS: "3000"
+    depends_on: [api-gateway]

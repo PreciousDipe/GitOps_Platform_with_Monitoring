@@ -1,0 +1,131 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: music-store-alert-rules
+spec:
+  groups:
+    - name: music-store-availability
+      rules:
+        - alert: ServiceDown
+          expr: up{namespace=~"dev|staging|production"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.service }} is down in {{ $labels.namespace }}"
+            description: "Prometheus has not been able to scrape {{ $labels.pod }} for 2 minutes."
+            runbook_url: https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/blob/production/docs/runbooks.md#servicedown
+
+        - alert: DeploymentUnavailable
+          expr: kube_deployment_status_replicas_available{namespace=~"dev|staging|production"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.deployment }} has no available pods in {{ $labels.namespace }}"
+            description: "Every replica of {{ $labels.deployment }} has been unavailable for 2 minutes."
+            runbook_url: https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/blob/production/docs/runbooks.md#deploymentunavailable
+
+        - alert: DatabaseUnavailable
+          expr: kube_statefulset_status_replicas_ready{namespace=~"dev|staging|production"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.statefulset }} has no ready pods in {{ $labels.namespace }}"
+            description: "Postgres has been down for 2 minutes, so the catalog and checkout are failing."
+            runbook_url: https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/blob/production/docs/runbooks.md#databaseunavailable
+
+        - alert: HighErrorRate
+          expr: service:sli_errors:ratio_rate5m > 0.05
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.service }} is failing {{ $value | humanizePercentage }} of requests in {{ $labels.namespace }}"
+            description: "More than 5% of requests to {{ $labels.service }} returned 5xx over the last 5 minutes."
+            runbook_url: https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/blob/production/docs/runbooks.md#higherrorrate
+
+        - alert: HighLatency
+          expr: service:http_request_duration_seconds:p95_rate5m > 0.5
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.service }} p95 latency is {{ $value | humanizeDuration }} in {{ $labels.namespace }}"
+            description: "95th percentile latency of {{ $labels.service }} has been above 500ms for 10 minutes."
+            runbook_url: https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/blob/production/docs/runbooks.md#highlatency
+
+    - name: music-store-slo-burn
+      rules:
+        - alert: ErrorBudgetFastBurn
+          expr: |
+            service:sli_errors:ratio_rate1h > (14.4 * (1 - 0.995))
+            and
+            service:sli_errors:ratio_rate5m > (14.4 * (1 - 0.995))
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.service }} is burning its error budget 14x too fast in {{ $labels.namespace }}"
+            description: "At this rate the 30-day error budget of the 99.5% availability SLO is gone in about 2 days."
+            runbook_url: https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/blob/production/docs/runbooks.md#errorbudgetfastburn
+
+        - alert: ErrorBudgetSlowBurn
+          expr: |
+            service:sli_errors:ratio_rate6h > (6 * (1 - 0.995))
+            and
+            service:sli_errors:ratio_rate30m > (6 * (1 - 0.995))
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.service }} is burning its error budget 6x too fast in {{ $labels.namespace }}"
+            description: "At this rate the 30-day error budget of the 99.5% availability SLO is gone in about 5 days."
+            runbook_url: https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/blob/production/docs/runbooks.md#errorbudgetslowburn
+
+    - name: music-store-workloads
+      rules:
+        - alert: PodCrashLooping
+          expr: increase(kube_pod_container_status_restarts_total{namespace=~"dev|staging|production"}[15m]) > 2
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.pod }} keeps restarting in {{ $labels.namespace }}"
+            description: "Container {{ $labels.container }} restarted more than twice in 15 minutes."
+            runbook_url: https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/blob/production/docs/runbooks.md#podcrashlooping
+
+        - alert: ContainerMemoryNearLimit
+          expr: |
+            sum by (namespace, pod, container) (container_memory_working_set_bytes{namespace=~"dev|staging|production", container!=""})
+            / sum by (namespace, pod, container) (kube_pod_container_resource_limits{namespace=~"dev|staging|production", resource="memory"})
+            > 0.9
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.container }} in {{ $labels.pod }} is using {{ $value | humanizePercentage }} of its memory limit"
+            description: "The container will be OOM-killed if it keeps growing."
+            runbook_url: https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/blob/production/docs/runbooks.md#containermemorynearlimit
+
+    - name: argocd
+      rules:
+        - alert: ArgoCDAppUnhealthy
+          expr: argocd_app_info{health_status=~"Degraded|Missing"} == 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Argo CD app {{ $labels.name }} is {{ $labels.health_status }}"
+            description: "{{ $labels.name }} (namespace {{ $labels.dest_namespace }}) has been {{ $labels.health_status }} for 5 minutes."
+            runbook_url: https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/blob/production/docs/runbooks.md#argocdappunhealthy
+
+        - alert: ArgoCDAppOutOfSync
+          expr: argocd_app_info{sync_status="OutOfSync", name!="music-store-production"} == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Argo CD app {{ $labels.name }} has been OutOfSync for 15 minutes"
+            description: "Every app except music-store-production auto-syncs, so a long OutOfSync means a sync is failing. Check the app's sync status in Argo CD."
+            runbook_url: https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/blob/production/docs/runbooks.md#argocdappoutofsync

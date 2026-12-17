@@ -1,0 +1,50 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: music-store
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - list:
+        elements:
+          - env: dev
+            autoSync: true
+          - env: staging
+            autoSync: true
+          - env: production
+            autoSync: false
+  template:
+    metadata:
+      name: "music-store-{{ .env }}"
+      labels:
+        environment: "{{ .env }}"
+    spec:
+      project: apps
+      source:
+        repoURL: https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring.git
+        targetRevision: "{{ .env }}"
+        path: "k8s/overlays/{{ .env }}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{ .env }}"
+      syncPolicy:
+        syncOptions:
+          - PruneLast=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 3m
+  templatePatch: |
+    {{- if .autoSync }}
+    spec:
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+    {{- end }}

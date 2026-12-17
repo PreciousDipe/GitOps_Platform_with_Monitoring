@@ -1,0 +1,13 @@
+*.key
+*.pem
+.env
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+*.tfvars
+node_modules/
+__pycache__/
+target/
+bin/
+obj/

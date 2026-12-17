@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: music-store-config
+data:
+  LOG_LEVEL: debug
+  OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=dev

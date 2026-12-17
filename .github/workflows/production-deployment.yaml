@@ -1,0 +1,77 @@
+name: Deploy to production
+
+on:
+  push:
+    branches: [production]
+    paths-ignore:
+      - "README.md"
+      - "images/**"
+      - "infrastructure/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: config-update-production
+
+jobs:
+  deploy:
+    name: Deploy staging's images to production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: production
+
+      - name: Copy the image tags from staging
+        id: copy
+        run: |
+          src=k8s/overlays/staging/kustomization.yaml
+          dst=k8s/overlays/production/kustomization.yaml
+
+          if yq -e '.images[] | select(.newTag == "replace-me")' "$src" >/dev/null 2>&1; then
+            echo "::error::staging has not been deployed yet, nothing to deploy to production"
+            exit 1
+          fi
+
+          yq -i ".images = load(\"$src\").images" "$dst"
+
+          {
+            echo "images<<EOF"
+            yq '.images[] | .name + ":" + .newTag' "$dst"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Commit and push
+        env:
+          IMAGES: ${{ steps.copy.outputs.images }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add k8s/overlays/production/kustomization.yaml
+          if git diff --cached --quiet; then
+            echo "production already runs staging's images"
+            exit 0
+          fi
+          git commit -m "production: deploy from staging" -m "$IMAGES" -m "Approved for $GITHUB_ACTOR"
+          for attempt in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          exit 1
+
+      - name: Summary
+        env:
+          IMAGES: ${{ steps.copy.outputs.images }}
+        run: |
+          {
+            echo "### Ready for \`production\`"
+            echo '```'
+            echo "$IMAGES"
+            echo '```'
+            echo "Argo CD now shows music-store-production as OutOfSync. A release manager syncs it in Argo CD."
+          } >> "$GITHUB_STEP_SUMMARY"

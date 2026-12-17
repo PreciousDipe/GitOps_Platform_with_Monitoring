@@ -1,0 +1,204 @@
+name: Deploy to dev
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - "apps/**"
+      - "docker-compose.yml"
+      - ".github/workflows/dev-deployment.yaml"
+  pull_request:
+    branches: [dev]
+    paths:
+      - "apps/**"
+      - "docker-compose.yml"
+      - ".github/workflows/dev-deployment.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  AWS_REGION: us-east-1
+  ECR_NAMESPACE: music-store
+  SERVICES: frontend api-gateway catalog-service inventory-service cart-service order-service payment-service shipping-service load-generator
+  TRIVY_IMAGE: aquasec/trivy:0.77.0
+  HADOLINT_IMAGE: hadolint/hadolint:v2.15.1
+  RUBY_IMAGE: ruby:3.4.13-slim
+  RUFF_VERSION: 0.17.7
+
+jobs:
+  lint:
+    name: Lint and scan the source
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Dockerfiles (hadolint)
+        run: |
+          for f in apps/*/Dockerfile; do
+            echo "$f"
+            docker run --rm -i "$HADOLINT_IMAGE" hadolint --ignore DL3008 - < "$f"
+          done
+
+      - name: JavaScript syntax
+        run: for f in apps/*/*.js apps/frontend/public/*.js; do node --check "$f"; done
+
+      - name: Python (ruff)
+        run: pipx run "ruff==${RUFF_VERSION}" check apps
+
+      - name: Ruby syntax
+        run: docker run --rm -v "$PWD/apps/payment-service:/src:ro" "$RUBY_IMAGE" ruby -wc /src/app.rb
+
+      - name: Trivy secret and misconfiguration scan
+        run: |
+          docker run --rm -v "$PWD:/src:ro" "$TRIVY_IMAGE" \
+            fs --scanners secret,misconfig --severity HIGH,CRITICAL --exit-code 1 --no-progress /src/apps
+
+  test:
+    name: Smoke test the whole store
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start every service with Docker Compose
+        run: docker compose up -d --build --quiet-pull
+
+      - name: Health, metrics, trace_id and a real checkout
+        run: bash apps/smoke-test.sh
+
+      - name: Service logs
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop
+        if: always()
+        run: docker compose down -v
+
+  build:
+    name: Build, scan and push ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - frontend
+          - api-gateway
+          - catalog-service
+          - inventory-service
+          - cart-service
+          - order-service
+          - payment-service
+          - shipping-service
+          - load-generator
+    env:
+      SERVICE: ${{ matrix.service }}
+      PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: |
+          TAG="${GITHUB_SHA::7}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          docker build -t "$SERVICE:$TAG" "apps/$SERVICE"
+
+      - name: Trivy image report (high and critical)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache "$TRIVY_IMAGE" \
+            image --severity HIGH,CRITICAL --no-progress "$SERVICE:$TAG"
+
+      - name: "Gate: block on fixable critical vulnerabilities"
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache "$TRIVY_IMAGE" \
+            image --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress --quiet "$SERVICE:$TAG"
+
+      - name: Sign in to AWS with OIDC
+        if: env.PUSH == 'true'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Push to ECR
+        if: env.PUSH == 'true'
+        env:
+          REGISTRY: ${{ vars.ECR_REGISTRY }}
+        run: |
+          REPO="$ECR_NAMESPACE/$SERVICE"
+          if aws ecr describe-images --repository-name "$REPO" --image-ids imageTag="$TAG" >/dev/null 2>&1; then
+            echo "$REPO:$TAG is already in ECR (tags are immutable), skipping the push"
+            exit 0
+          fi
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          docker tag "$SERVICE:$TAG" "$REGISTRY/$REPO:$TAG"
+          docker push "$REGISTRY/$REPO:$TAG"
+          echo "### Pushed \`$REPO:$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-dev:
+    name: Deploy to dev
+    needs: [lint, test, build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency: config-update-dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Set the new tag for dev
+        id: tag
+        working-directory: k8s/overlays/dev
+        env:
+          REGISTRY: ${{ vars.ECR_REGISTRY }}
+        run: |
+          TAG="${GITHUB_SHA::7}"
+          current=$(yq '.images[0].newTag' kustomization.yaml)
+          if [ "$current" != "$TAG" ] && git cat-file -e "$current^{commit}" 2>/dev/null \
+             && git merge-base --is-ancestor "$GITHUB_SHA" "$current"; then
+            echo "dev already runs $current, which is newer than $TAG"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for s in $SERVICES; do
+            kustomize edit set image "$s=$REGISTRY/$ECR_NAMESPACE/$s:$TAG"
+          done
+          cat kustomization.yaml
+
+      - name: Commit and push
+        if: steps.tag.outputs.skip != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add k8s/overlays/dev/kustomization.yaml
+          if git diff --cached --quiet; then
+            echo "dev already runs ${GITHUB_SHA::7}"
+            exit 0
+          fi
+          git commit -m "dev: deploy ${GITHUB_SHA::7}" \
+                     -m "Built from $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"
+          for attempt in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          exit 1
