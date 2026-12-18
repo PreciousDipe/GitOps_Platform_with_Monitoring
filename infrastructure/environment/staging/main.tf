@@ -11,17 +11,8 @@ provider "aws" {
   region = "us-east-1"
 }
 
-data "terraform_remote_state" "shared" {
-  backend = "s3"
-  config = {
-    bucket = "gitops-platform-tfstate-970869661367"
-    key    = "shared/terraform.tfstate"
-    region = "us-east-1"
-  }
-}
-
 data "aws_eks_cluster" "this" {
-  name = data.terraform_remote_state.shared.outputs.cluster_name
+  name = "gitops-platform"
 }
 
 locals {

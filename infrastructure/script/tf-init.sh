@@ -8,6 +8,8 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 
 [ -d "$root/environment/$env" ] || { echo "No such environment: environment/$env" >&2; exit 1; }
 
+bash "$root/script/state-bucket.sh"
+
 if [ "$env" = shared ]; then
   bash "$root/script/shared-tfvars.sh"
 fi

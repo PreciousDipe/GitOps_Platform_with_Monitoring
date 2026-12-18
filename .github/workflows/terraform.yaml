@@ -60,6 +60,10 @@ jobs:
         working-directory: infrastructure
         run: terraform fmt -check -recursive
 
+      - name: Make sure the state bucket exists
+        working-directory: ${{ github.workspace }}
+        run: bash infrastructure/script/state-bucket.sh
+
       - name: Terraform Init
         run: terraform init -input=false
 
