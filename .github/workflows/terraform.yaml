@@ -3,12 +3,21 @@ name: Terraform
 on:
   workflow_call:
     inputs:
+      environment:
+        description: "Folder under infrastructure/environment: shared, dev, staging or production"
+        type: string
+        required: true
       apply:
         description: Run terraform apply after the plan
         type: boolean
         default: false
   workflow_dispatch:
     inputs:
+      environment:
+        description: State to plan or apply
+        type: choice
+        options: [shared, dev, staging, production]
+        required: true
       apply:
         description: Run terraform apply after the plan
         type: boolean
@@ -24,15 +33,15 @@ env:
 
 jobs:
   terraform:
-    name: ${{ inputs.apply && 'plan and apply' || 'plan' }}
+    name: ${{ inputs.environment }} ${{ inputs.apply && 'plan and apply' || 'plan' }}
     runs-on: ubuntu-latest
     environment: infrastructure
     concurrency:
-      group: terraform
+      group: terraform-${{ inputs.environment }}
       cancel-in-progress: false
     defaults:
       run:
-        working-directory: infrastructure
+        working-directory: infrastructure/environment/${{ inputs.environment }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,16 +56,22 @@ jobs:
         with:
           terraform_wrapper: false
 
+      - name: Terraform Format Check
+        working-directory: infrastructure
+        run: terraform fmt -check -recursive
+
+      - name: Make sure the state bucket exists
+        working-directory: ${{ github.workspace }}
+        run: bash infrastructure/script/state-bucket.sh
+
       - name: Terraform Init
         run: terraform init -input=false
-
-      - name: Terraform Format Check
-        run: terraform fmt -check -recursive
 
       - name: Terraform Validate
         run: terraform validate
 
       - name: Generate terraform.tfvars
+        if: inputs.environment == 'shared'
         working-directory: ${{ github.workspace }}
         env:
           ACME_EMAIL: ${{ vars.ACME_EMAIL }}
@@ -72,7 +87,7 @@ jobs:
           ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
           SMTP_USERNAME: ${{ vars.SMTP_USERNAME }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-        run: bash bash/terraform-tfvars.sh
+        run: bash infrastructure/script/shared-tfvars.sh
 
       - name: Terraform Plan
         run: terraform plan -input=false -lock-timeout=5m -out=tfplan

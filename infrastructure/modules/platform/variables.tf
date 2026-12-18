@@ -8,11 +8,6 @@ variable "region" {
   type        = string
 }
 
-variable "environments" {
-  description = "App namespaces; each gets a Postgres password in Vault"
-  type        = list(string)
-}
-
 variable "cluster_name" {
   description = "EKS cluster name"
   type        = string
@@ -124,4 +119,20 @@ variable "smtp_username" {
 variable "smtp_password" {
   type      = string
   sensitive = true
+}
+
+variable "external_secrets_version" {
+  type = string
+}
+
+variable "kube_prometheus_stack_version" {
+  type = string
+}
+
+variable "loki_version" {
+  type = string
+}
+
+variable "alloy_version" {
+  type = string
 }

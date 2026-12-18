@@ -139,30 +139,3 @@ resource "kubectl_manifest" "argocd_route" {
 
   depends_on = [helm_release.argocd, kubectl_manifest.gateway]
 }
-
-resource "kubectl_manifest" "root_app" {
-  yaml_body = yamlencode({
-    apiVersion = "argoproj.io/v1alpha1"
-    kind       = "Application"
-    metadata   = { name = "root", namespace = kubernetes_namespace_v1.argocd.metadata[0].name }
-    spec = {
-      project = "default"
-      source = {
-        repoURL        = local.config_repo_url
-        targetRevision = "production"
-        path           = "argocd"
-      }
-      destination = { server = "https://kubernetes.default.svc", namespace = "argocd" }
-      syncPolicy = {
-        automated = { prune = true, selfHeal = true }
-      }
-    }
-  })
-
-  depends_on = [
-    kubernetes_secret_v1.config_repo,
-    kubernetes_job_v1.vault_bootstrap,
-    kubernetes_storage_class_v1.gp3,
-    kubectl_manifest.gateway,
-  ]
-}
