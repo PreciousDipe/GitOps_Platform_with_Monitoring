@@ -1,0 +1,62 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  namespace: observability
+  name: music-store-slo-recording-rules
+spec:
+  groups:
+    - name: music-store-sli
+      interval: 30s
+      rules:
+        - record: service:sli_errors:ratio_rate5m
+          expr: |
+            (
+              sum by (namespace, service) (rate(http_requests_total{code=~"5.."}[5m]))
+              or sum by (namespace, service) (rate(http_requests_total[5m])) * 0
+            )
+            / sum by (namespace, service) (rate(http_requests_total[5m]))
+        - record: service:sli_errors:ratio_rate30m
+          expr: |
+            (
+              sum by (namespace, service) (rate(http_requests_total{code=~"5.."}[30m]))
+              or sum by (namespace, service) (rate(http_requests_total[30m])) * 0
+            )
+            / sum by (namespace, service) (rate(http_requests_total[30m]))
+        - record: service:sli_errors:ratio_rate1h
+          expr: |
+            (
+              sum by (namespace, service) (rate(http_requests_total{code=~"5.."}[1h]))
+              or sum by (namespace, service) (rate(http_requests_total[1h])) * 0
+            )
+            / sum by (namespace, service) (rate(http_requests_total[1h]))
+        - record: service:sli_errors:ratio_rate6h
+          expr: |
+            (
+              sum by (namespace, service) (rate(http_requests_total{code=~"5.."}[6h]))
+              or sum by (namespace, service) (rate(http_requests_total[6h])) * 0
+            )
+            / sum by (namespace, service) (rate(http_requests_total[6h]))
+        - record: service:sli_latency_good:ratio_rate5m
+          expr: |
+            sum by (namespace, service) (rate(http_request_duration_seconds_bucket{le="0.5"}[5m]))
+            / sum by (namespace, service) (rate(http_request_duration_seconds_count[5m]))
+        - record: service:http_request_duration_seconds:p95_rate5m
+          expr: |
+            histogram_quantile(0.95, sum by (le, namespace, service) (rate(http_request_duration_seconds_bucket[5m])))
+
+    - name: music-store-error-budget
+      interval: 5m
+      rules:
+        - record: service:sli_errors:ratio_rate30d
+          expr: |
+            (
+              sum by (namespace, service) (increase(http_requests_total{code=~"5.."}[30d]))
+              or sum by (namespace, service) (increase(http_requests_total[30d])) * 0
+            )
+            / sum by (namespace, service) (increase(http_requests_total[30d]))
+        - record: service:sli_latency_good:ratio_rate30d
+          expr: |
+            sum by (namespace, service) (increase(http_request_duration_seconds_bucket{le="0.5"}[30d]))
+            / sum by (namespace, service) (increase(http_request_duration_seconds_count[30d]))
+        - record: service:error_budget:remaining_ratio
+          expr: 1 - (service:sli_errors:ratio_rate30d / (1 - 0.995))

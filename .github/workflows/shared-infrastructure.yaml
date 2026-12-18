@@ -1,0 +1,35 @@
+name: Shared infrastructure
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - "infrastructure/environment/shared/**"
+      - "infrastructure/modules/**"
+      - "!infrastructure/modules/environment/**"
+      - "infrastructure/script/shared-tfvars.sh"
+      - ".github/workflows/shared-infrastructure.yaml"
+      - ".github/workflows/terraform.yaml"
+  pull_request:
+    branches: [dev]
+    paths:
+      - "infrastructure/environment/shared/**"
+      - "infrastructure/modules/**"
+      - "!infrastructure/modules/environment/**"
+      - "infrastructure/script/shared-tfvars.sh"
+      - ".github/workflows/shared-infrastructure.yaml"
+      - ".github/workflows/terraform.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  terraform:
+    name: Terraform
+    uses: ./.github/workflows/terraform.yaml
+    secrets: inherit
+    with:
+      environment: shared
+      apply: ${{ github.event_name != 'pull_request' }}

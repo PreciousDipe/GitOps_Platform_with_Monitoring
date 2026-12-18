@@ -6,8 +6,8 @@ on:
     paths:
       - "apps/**"
       - "docker-compose.yml"
-      - "infrastructure/**"
-      - "bash/terraform-tfvars.sh"
+      - "infrastructure/environment/dev/**"
+      - "infrastructure/modules/environment/**"
       - ".github/workflows/dev-deployment.yaml"
       - ".github/workflows/terraform.yaml"
   pull_request:
@@ -15,8 +15,8 @@ on:
     paths:
       - "apps/**"
       - "docker-compose.yml"
-      - "infrastructure/**"
-      - "bash/terraform-tfvars.sh"
+      - "infrastructure/environment/dev/**"
+      - "infrastructure/modules/environment/**"
       - ".github/workflows/dev-deployment.yaml"
       - ".github/workflows/terraform.yaml"
   workflow_dispatch:
@@ -39,13 +39,14 @@ env:
 
 jobs:
   terraform:
-    name: Terraform
+    name: Terraform (dev state)
     uses: ./.github/workflows/terraform.yaml
     permissions:
       contents: read
       id-token: write
     secrets: inherit
     with:
+      environment: dev
       apply: ${{ github.event_name != 'pull_request' }}
 
   lint:
@@ -169,7 +170,7 @@ jobs:
 
   deploy-dev:
     name: Deploy to dev
-    needs: [lint, test, build]
+    needs: [terraform, lint, test, build]
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 5
