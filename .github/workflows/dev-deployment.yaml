@@ -76,7 +76,7 @@ jobs:
       - name: Trivy secret and misconfiguration scan
         run: |
           docker run --rm -v "$PWD:/src:ro" "$TRIVY_IMAGE" \
-            fs --scanners secret,misconfig --severity HIGH,CRITICAL --exit-code 1 --no-progress /src/apps
+            fs --scanners secret,misconfig --offline-scan --severity HIGH,CRITICAL --exit-code 1 --no-progress /src/apps
 
   test:
     name: Smoke test the whole store

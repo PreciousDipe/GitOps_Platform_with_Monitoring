@@ -37,7 +37,7 @@ variable "node_count" {
 variable "services" {
   description = "Music store services that get an ECR repository each"
   type        = list(string)
-  default     = [
+  default = [
     "frontend", "api-gateway", "catalog-service", "inventory-service", "cart-service",
     "order-service", "payment-service", "shipping-service", "load-generator",
   ]

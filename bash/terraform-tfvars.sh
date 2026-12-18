@@ -58,11 +58,11 @@ KEY
 argocd_webhook_secret = "${ARGOCD_WEBHOOK_SECRET}"
 
 # ── Secrets (stored in Vault) ─────────────────────────────────────────────────
-vault_admin_password       = "${VAULT_ADMIN_PASSWORD}"
-grafana_admin_password     = "${GRAFANA_ADMIN_PASSWORD}"
-alert_email                = "${ALERT_EMAIL}"
-smtp_username              = "${SMTP_USERNAME}"
-smtp_password              = "${SMTP_PASSWORD}"
+vault_admin_password   = "${VAULT_ADMIN_PASSWORD}"
+grafana_admin_password = "${GRAFANA_ADMIN_PASSWORD}"
+alert_email            = "${ALERT_EMAIL}"
+smtp_username          = "${SMTP_USERNAME}"
+smtp_password          = "${SMTP_PASSWORD}"
 
 # ── Cluster add-on versions ───────────────────────────────────────────────────
 aws_load_balancer_controller_version = "v3.5.0"
