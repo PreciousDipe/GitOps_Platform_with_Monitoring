@@ -1,10 +1,10 @@
-FROM python:3.13.14-slim AS deps
+FROM python:3.13.18-slim AS deps
 RUN python -m venv /venv
 WORKDIR /build
 COPY requirements.txt .
 RUN /venv/bin/pip install --no-cache-dir -r requirements.txt
 
-FROM python:3.13.14-slim
+FROM python:3.13.18-slim
 ENV PATH=/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

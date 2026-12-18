@@ -38,37 +38,8 @@ env:
   RUFF_VERSION: 0.17.7
 
 jobs:
-  changes:
-    name: What changed
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      apps: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.apps }}
-      infrastructure: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.infrastructure }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
-        with:
-          filters: |
-            apps:
-              - "apps/**"
-              - "docker-compose.yml"
-              - ".github/workflows/dev-deployment.yaml"
-            infrastructure:
-              - "infrastructure/**"
-              - "bash/terraform-tfvars.sh"
-              - ".github/workflows/terraform.yaml"
-
   terraform:
     name: Terraform
-    needs: changes
-    if: needs.changes.outputs.infrastructure == 'true'
     uses: ./.github/workflows/terraform.yaml
     permissions:
       contents: read
@@ -79,8 +50,6 @@ jobs:
 
   lint:
     name: Lint and scan the source
-    needs: changes
-    if: needs.changes.outputs.apps == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -111,8 +80,6 @@ jobs:
 
   test:
     name: Smoke test the whole store
-    needs: changes
-    if: needs.changes.outputs.apps == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -136,8 +103,6 @@ jobs:
 
   build:
     name: Build, scan and push ${{ matrix.service }}
-    needs: changes
-    if: needs.changes.outputs.apps == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
