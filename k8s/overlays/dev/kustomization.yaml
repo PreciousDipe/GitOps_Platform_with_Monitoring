@@ -13,28 +13,28 @@ patches:
 images:
 - name: api-gateway
   newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/api-gateway
-  newTag: 6cb7b43
+  newTag: ea4b325
 - name: cart-service
   newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/cart-service
-  newTag: 6cb7b43
+  newTag: ea4b325
 - name: catalog-service
   newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/catalog-service
-  newTag: 6cb7b43
+  newTag: ea4b325
 - name: frontend
   newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/frontend
-  newTag: 6cb7b43
+  newTag: ea4b325
 - name: inventory-service
   newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/inventory-service
-  newTag: 6cb7b43
+  newTag: ea4b325
 - name: load-generator
   newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/load-generator
-  newTag: 6cb7b43
+  newTag: ea4b325
 - name: order-service
   newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/order-service
-  newTag: 6cb7b43
+  newTag: ea4b325
 - name: payment-service
   newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/payment-service
-  newTag: 6cb7b43
+  newTag: ea4b325
 - name: shipping-service
   newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/shipping-service
-  newTag: 6cb7b43
+  newTag: ea4b325
