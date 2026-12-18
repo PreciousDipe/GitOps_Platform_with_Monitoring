@@ -1,10 +1,3 @@
-resource "random_password" "postgres" {
-  for_each = toset(var.environments)
-
-  length  = 32
-  special = false
-}
-
 resource "aws_kms_key" "vault" {
   description             = "Auto-unseal key of the ${var.name} Vault"
   deletion_window_in_days = 7
@@ -143,10 +136,6 @@ locals {
       smtp_password="$SMTP_PASSWORD" \
       alert_email="$ALERT_EMAIL"
 
-    for env in $ENVIRONMENTS; do
-      vault kv put "secret/postgres/$env" password="$(printenv "POSTGRES_PASSWORD_$(echo "$env" | tr a-z A-Z)")"
-    done
-
     vault token revoke -self
     echo "Vault is configured"
   EOT
@@ -165,16 +154,13 @@ resource "kubernetes_secret_v1" "vault_bootstrap" {
     namespace = kubernetes_namespace_v1.vault.metadata[0].name
   }
 
-  data = merge(
-    {
-      VAULT_ADMIN_PASSWORD   = var.vault_admin_password
-      GRAFANA_ADMIN_PASSWORD = var.grafana_admin_password
-      SMTP_USERNAME          = var.smtp_username
-      SMTP_PASSWORD          = var.smtp_password
-      ALERT_EMAIL            = var.alert_email
-    },
-    { for env in var.environments : "POSTGRES_PASSWORD_${upper(env)}" => random_password.postgres[env].result },
-  )
+  data = {
+    VAULT_ADMIN_PASSWORD   = var.vault_admin_password
+    GRAFANA_ADMIN_PASSWORD = var.grafana_admin_password
+    SMTP_USERNAME          = var.smtp_username
+    SMTP_PASSWORD          = var.smtp_password
+    ALERT_EMAIL            = var.alert_email
+  }
 }
 
 resource "kubernetes_job_v1" "vault_bootstrap" {
@@ -203,11 +189,6 @@ resource "kubernetes_job_v1" "vault_bootstrap" {
           name    = "bootstrap"
           image   = "hashicorp/vault:${var.vault_version}"
           command = ["/bin/sh", "-c", local.vault_bootstrap]
-
-          env {
-            name  = "ENVIRONMENTS"
-            value = join(" ", var.environments)
-          }
 
           env {
             name  = "HOME"
