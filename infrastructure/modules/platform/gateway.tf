@@ -132,31 +132,51 @@ resource "kubectl_manifest" "gateway" {
   depends_on = [kubectl_manifest.gateway_proxy, kubectl_manifest.gateway_certificate]
 }
 
-data "kubernetes_service_v1" "gateway" {
-  metadata {
-    name      = "gateway-nginx"
-    namespace = kubernetes_namespace_v1.gateway.metadata[0].name
-  }
+resource "terraform_data" "wait_for_gateway_lb" {
+  triggers_replace = [kubectl_manifest.gateway.uid]
 
-  depends_on = [kubectl_manifest.gateway]
+  provisioner "local-exec" {
+    interpreter = ["bash", "-c"]
+    command     = <<-EOT
+      for attempt in $(seq 1 60); do
+        arn=$(aws resourcegroupstaggingapi get-resources --region "$REGION" \
+          --resource-type-filters elasticloadbalancing:loadbalancer \
+          --tag-filters "Key=service.k8s.aws/stack,Values=gateway/gateway-nginx" "Key=elbv2.k8s.aws/cluster,Values=$CLUSTER" \
+          --query "ResourceTagMappingList[0].ResourceARN" --output text)
+        if [ -n "$arn" ] && [ "$arn" != "None" ]; then
+          aws elbv2 wait load-balancer-available --region "$REGION" --load-balancer-arns "$arn" && exit 0
+        fi
+        echo "Waiting for the gateway load balancer ($attempt/60)"
+        sleep 10
+      done
+      echo "No gateway load balancer after 10 minutes. Check: kubectl -n gateway get svc gateway-nginx" >&2
+      exit 1
+    EOT
+    environment = {
+      REGION  = var.region
+      CLUSTER = var.cluster_name
+    }
+  }
 }
 
-locals {
-  gateway_hostname = try(data.kubernetes_service_v1.gateway.status[0].load_balancer[0].ingress[0].hostname, "")
+data "aws_lb" "gateway" {
+  tags = {
+    "service.k8s.aws/stack" = "gateway/gateway-nginx"
+    "elbv2.k8s.aws/cluster" = var.cluster_name
+  }
+
+  depends_on = [terraform_data.wait_for_gateway_lb]
 }
 
 resource "aws_route53_record" "wildcard" {
   zone_id         = data.aws_route53_zone.parent.zone_id
   name            = "*.${var.domain}"
-  type            = "CNAME"
-  ttl             = 300
-  records         = [local.gateway_hostname]
+  type            = "A"
   allow_overwrite = true
 
-  lifecycle {
-    precondition {
-      condition     = local.gateway_hostname != ""
-      error_message = "The gateway load balancer has no hostname yet. Wait a minute and run terraform apply again."
-    }
+  alias {
+    name                   = data.aws_lb.gateway.dns_name
+    zone_id                = data.aws_lb.gateway.zone_id
+    evaluate_target_health = false
   }
 }

@@ -3,7 +3,7 @@ import logging
 import os
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import FastAPI, Request, Response
 from opentelemetry import trace
@@ -25,7 +25,7 @@ class JsonFormatter(logging.Formatter):
     def format(self, record):
         ctx = trace.get_current_span().get_span_context()
         entry = {
-            "time": datetime.now(timezone.utc).isoformat(),
+            "time": datetime.now(UTC).isoformat(),
             "level": record.levelname.lower(),
             "service": SERVICE,
             "msg": record.getMessage(),

@@ -1,27 +1,22 @@
 name: Terraform
 
 on:
-  push:
-    branches: [production]
-    paths:
-      - "infrastructure/**"
-      - "bash/terraform-tfvars.sh"
-      - ".github/workflows/terraform.yaml"
-  pull_request:
-    branches: [production]
-    paths:
-      - "infrastructure/**"
-      - "bash/terraform-tfvars.sh"
-      - ".github/workflows/terraform.yaml"
+  workflow_call:
+    inputs:
+      apply:
+        description: Run terraform apply after the plan
+        type: boolean
+        default: false
   workflow_dispatch:
+    inputs:
+      apply:
+        description: Run terraform apply after the plan
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   id-token: write
-
-concurrency:
-  group: terraform
-  cancel-in-progress: false
 
 env:
   AWS_REGION: us-east-1
@@ -29,9 +24,12 @@ env:
 
 jobs:
   terraform:
-    name: ${{ github.event_name == 'pull_request' && 'plan' || 'plan and apply' }}
+    name: ${{ inputs.apply && 'plan and apply' || 'plan' }}
     runs-on: ubuntu-latest
     environment: infrastructure
+    concurrency:
+      group: terraform
+      cancel-in-progress: false
     defaults:
       run:
         working-directory: infrastructure
@@ -80,5 +78,5 @@ jobs:
         run: terraform plan -input=false -lock-timeout=5m -out=tfplan
 
       - name: Terraform Apply
-        if: github.event_name != 'pull_request'
+        if: inputs.apply
         run: terraform apply -input=false -lock-timeout=5m tfplan

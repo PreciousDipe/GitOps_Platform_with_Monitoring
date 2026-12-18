@@ -1,23 +1,20 @@
 import os
 import random
 import string
-from datetime import datetime, timezone
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 import httpx
 import psycopg
 from fastapi import FastAPI, HTTPException
 from prometheus_client import Counter
 from pydantic import BaseModel
-
 from telemetry import instrument, log
 
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://musicshop:musicshop@localhost:5432/musicshop")
 PAYMENT_URL = os.getenv("PAYMENT_SERVICE_URL", "http://localhost:8085")
 INVENTORY_URL = os.getenv("INVENTORY_SERVICE_URL", "http://localhost:8082")
 SHIPPING_URL = os.getenv("SHIPPING_SERVICE_URL", "http://localhost:8086")
-
-app = FastAPI(title="order-service")
-instrument(app)
 
 ORDERS = Counter("orders_created", "Orders placed")
 
@@ -41,7 +38,6 @@ def db():
     return psycopg.connect(DATABASE_URL)
 
 
-@app.on_event("startup")
 def init_schema():
     with db() as conn, conn.cursor() as cur:
         cur.execute(
@@ -61,9 +57,19 @@ def init_schema():
         )
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_schema()
+    yield
+
+
+app = FastAPI(title="order-service", lifespan=lifespan)
+instrument(app)
+
+
 def order_id() -> str:
     suffix = "".join(random.choices(string.digits, k=4))
-    return f"ORD-{datetime.now(timezone.utc):%Y%m%d}-{suffix}"
+    return f"ORD-{datetime.now(UTC):%Y%m%d}-{suffix}"
 
 
 @app.get("/health")
@@ -111,7 +117,7 @@ def create_order(req: OrderRequest):
                 tracking_id, status, created_at)
                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
             (oid, req.customerName, req.email, req.address, total, txn,
-             tracking, "CONFIRMED", datetime.now(timezone.utc)),
+             tracking, "CONFIRMED", datetime.now(UTC)),
         )
 
     ORDERS.inc()

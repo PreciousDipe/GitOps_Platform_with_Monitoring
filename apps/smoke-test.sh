@@ -48,8 +48,8 @@ echo "ok: order $order_id placed and tracked"
 
 echo "Checking /metrics and trace_id in the logs"
 for svc in "${!PORTS[@]}"; do
-  curl -fs "http://localhost:${PORTS[$svc]}/metrics" | grep -q '^http_requests_total' || fail "$svc /metrics has no http_requests_total"
-  docker compose logs --no-log-prefix "$svc" | grep -q '"trace_id":"[0-9a-f]\{32\}"' || fail "$svc logs have no trace_id"
+  curl -fs "http://localhost:${PORTS[$svc]}/metrics" | grep '^http_requests_total' >/dev/null || fail "$svc /metrics has no http_requests_total"
+  docker compose logs --no-log-prefix "$svc" | grep '"trace_id":"[0-9a-f]\{32\}"' >/dev/null || fail "$svc logs have no trace_id"
   echo "ok: $svc metrics and trace_id"
 done
 

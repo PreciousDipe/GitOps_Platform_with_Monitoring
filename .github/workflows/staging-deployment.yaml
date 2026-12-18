@@ -6,7 +6,6 @@ on:
     paths-ignore:
       - "README.md"
       - "images/**"
-      - "infrastructure/**"
   workflow_dispatch:
 
 permissions:
@@ -15,7 +14,44 @@ permissions:
 concurrency: config-update-staging
 
 jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    outputs:
+      k8s: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.k8s }}
+      infrastructure: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.infrastructure }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            k8s:
+              - "k8s/**"
+              - ".github/workflows/staging-deployment.yaml"
+            infrastructure:
+              - "infrastructure/**"
+              - "bash/terraform-tfvars.sh"
+              - ".github/workflows/terraform.yaml"
+
+  terraform:
+    name: Terraform
+    needs: changes
+    if: needs.changes.outputs.infrastructure == 'true'
+    uses: ./.github/workflows/terraform.yaml
+    permissions:
+      contents: read
+      id-token: write
+    secrets: inherit
+    with:
+      apply: true
+
   deploy:
+    needs: changes
+    if: needs.changes.outputs.k8s == 'true'
     name: Deploy dev's images to staging
     runs-on: ubuntu-latest
     timeout-minutes: 5

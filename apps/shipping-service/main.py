@@ -1,10 +1,9 @@
 import random
 import string
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-
 from telemetry import instrument
 
 app = FastAPI(title="shipping-service")
@@ -44,7 +43,7 @@ def quote(req: QuoteRequest):
 @app.post("/shipments", status_code=201)
 def create_shipment(req: ShipmentRequest):
     tracking = "SHP-" + "".join(random.choices(string.digits, k=5))
-    eta = datetime.now(timezone.utc) + timedelta(days=random.randint(2, 7))
+    eta = datetime.now(UTC) + timedelta(days=random.randint(2, 7))
     shipments[tracking] = {
         "trackingId": tracking,
         "carrier": random.choice(CARRIERS),

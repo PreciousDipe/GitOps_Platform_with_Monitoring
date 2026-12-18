@@ -1,3 +1,3 @@
 output "load_balancer_hostname" {
-  value = local.gateway_hostname
+  value = data.aws_lb.gateway.dns_name
 }
