@@ -113,19 +113,25 @@ resource "kubectl_manifest" "monitoring" {
   depends_on = [module.kube_prometheus_stack, kubectl_manifest.gateway]
 }
 
-resource "kubernetes_config_map_v1" "dashboards" {
+resource "kubectl_manifest" "dashboards" {
   for_each = fileset("${local.addons}/dashboards", "*.json")
 
-  metadata {
-    name        = "dashboard-${trimsuffix(each.value, ".json")}"
-    namespace   = "observability"
-    labels      = { grafana_dashboard = "1" }
-    annotations = { grafana_folder = "Music Store" }
-  }
+  yaml_body = yamlencode({
+    apiVersion = "v1"
+    kind       = "ConfigMap"
+    metadata = {
+      name        = "dashboard-${trimsuffix(each.value, ".json")}"
+      namespace   = "observability"
+      labels      = { grafana_dashboard = "1" }
+      annotations = { grafana_folder = "Music Store" }
+    }
+    data = {
+      (each.value) = file("${local.addons}/dashboards/${each.value}")
+    }
+  })
 
-  data = {
-    (each.value) = file("${local.addons}/dashboards/${each.value}")
-  }
+  server_side_apply = true
+  force_conflicts   = true
 
   depends_on = [kubectl_manifest.namespaces]
 }
