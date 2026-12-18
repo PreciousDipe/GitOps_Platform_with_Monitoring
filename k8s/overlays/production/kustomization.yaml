@@ -2,40 +2,40 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: production
 resources:
-- ../../base
+  - ../../base
 labels:
-- pairs:
-    environment: production
+  - pairs:
+      environment: production
 patches:
-- path: configmap-patch.yaml
-- path: externalsecret-patch.yaml
-- path: httproute-patch.yaml
-- path: deployment-patch.yaml
+  - path: configmap-patch.yaml
+  - path: externalsecret-patch.yaml
+  - path: httproute-patch.yaml
+  - path: deployment-patch.yaml
 images:
-- name: api-gateway
-  newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/api-gateway
-  newTag: replace-me
-- name: cart-service
-  newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/cart-service
-  newTag: replace-me
-- name: catalog-service
-  newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/catalog-service
-  newTag: replace-me
-- name: frontend
-  newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/frontend
-  newTag: replace-me
-- name: inventory-service
-  newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/inventory-service
-  newTag: replace-me
-- name: load-generator
-  newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/load-generator
-  newTag: replace-me
-- name: order-service
-  newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/order-service
-  newTag: replace-me
-- name: payment-service
-  newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/payment-service
-  newTag: replace-me
-- name: shipping-service
-  newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/shipping-service
-  newTag: replace-me
+  - name: api-gateway
+    newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/api-gateway
+    newTag: 76bba05
+  - name: cart-service
+    newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/cart-service
+    newTag: 76bba05
+  - name: catalog-service
+    newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/catalog-service
+    newTag: 76bba05
+  - name: frontend
+    newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/frontend
+    newTag: 76bba05
+  - name: inventory-service
+    newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/inventory-service
+    newTag: 76bba05
+  - name: load-generator
+    newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/load-generator
+    newTag: 76bba05
+  - name: order-service
+    newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/order-service
+    newTag: 76bba05
+  - name: payment-service
+    newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/payment-service
+    newTag: 76bba05
+  - name: shipping-service
+    newName: 970869661367.dkr.ecr.us-east-1.amazonaws.com/music-store/shipping-service
+    newTag: 76bba05
