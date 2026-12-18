@@ -46,7 +46,7 @@ All pipeline runs: [GitHub Actions](https://github.com/PreciousDipe/GitOps_Platf
 
 - Video walkthrough:
 
-https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/blob/production/images/capstone-video-upload.mp4
+[https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/blob/production/images/capstone-video-upload.mp4](https://github.com/user-attachments/assets/b93be58d-efee-441e-9de7-fcf01b85f4f9)
 
 - A successful CI pipeline run: [Deploy to dev](https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/actions/runs/50295043176)
 
