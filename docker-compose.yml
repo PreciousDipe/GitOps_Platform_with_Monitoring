@@ -7,7 +7,7 @@ x-otel: &otel
 
 services:
   jaeger:
-    image: jaegertracing/jaeger:2.23.0
+    image: jaegertracing/jaeger:2.20.0
     ports: ["16686:16686"]
 
   postgres:
