@@ -31,11 +31,22 @@ All pipeline runs: [GitHub Actions](https://github.com/PreciousDipe/GitOps_Platf
 
 ---
 
+## URLs
+
+- Dev: https://dev.platform.preciousdipe.name.ng
+- Staging: https://staging.platform.preciousdipe.name.ng
+- Production: https://production.platform.preciousdipe.name.ng
+- Argo CD: https://argocd.platform.preciousdipe.name.ng
+- Grafana: https://grafana.platform.preciousdipe.name.ng
+- Vault: https://vault.platform.preciousdipe.name.ng
+
+---
+
 ## Evidence
 
 - Video walkthrough:
 
-[Watch the walkthrough](images/capstone-video.mp4)
+VIDEO_URL
 
 - A successful CI pipeline run: [Deploy to dev](https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/actions/runs/50295043176)
 
