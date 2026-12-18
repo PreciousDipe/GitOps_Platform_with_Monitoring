@@ -35,11 +35,9 @@ All pipeline runs: [GitHub Actions](https://github.com/PreciousDipe/GitOps_Platf
 
 - Video walkthrough:
 
-[![Video walkthrough](images/video-thumbnail.png)](VIDEO_LINK)
+[Watch the walkthrough](images/capstone-video.mp4)
 
-- A successful CI pipeline run:
-
-![CI pipeline run](images/ci-run.png)
+- A successful CI pipeline run: [Deploy to dev](https://github.com/PreciousDipe/GitOps_Platform_with_Monitoring/actions/runs/50295043176)
 
 - Argo CD showing the synced applications:
 
@@ -49,10 +47,10 @@ All pipeline runs: [GitHub Actions](https://github.com/PreciousDipe/GitOps_Platf
 
 ![Grafana dashboard](images/grafana-dashboard.png)
 
-- An alert firing, and its email notification:
+- An alert firing and its email notification, then the resolved email:
 
 ![Alert firing](images/alert-firing.png)
-![Alert email](images/alert-email.png)
+![Alert resolved](images/alert-resolved.png)
 
 ---
 
@@ -76,9 +74,7 @@ Add `AWS_ROLE_ARN`, `TERRAFORM_ROLE_ARN` and `ECR_REGISTRY` from the output as G
 **2. Push code to the environment being worked on.** Each branch's pipeline applies that environment's Terraform state, then deploys it:
 
 ```bash
-git push origin dev
-gh pr create --base staging --head dev --title "Promote to staging" --body "Promote dev to staging"
-gh pr create --base production --head staging --title "Promote to production" --body "Promote staging to production"
+git push origin production
 ```
 
 Merge each PR. For production, approve the deploy in GitHub Actions, then sync `music-store-production` in Argo CD.
